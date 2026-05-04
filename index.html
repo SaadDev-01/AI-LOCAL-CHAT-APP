@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XLabs-ChatAI</title>
+    <meta name="description" content="XLabs-ChatAI - Train and run open models locally">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+</head>
+<body>
+    <div id="app" data-slot="sidebar-wrapper" class="group/sidebar-wrapper">
+        <!-- Sidebar Gap - pushes content -->
+        <div data-slot="sidebar-gap" class="sidebar-gap"></div>
+        
+        <!-- Sidebar -->
+        <aside id="sidebar" data-slot="sidebar" data-state="expanded" data-collapsible="icon" data-variant="sidebar" data-side="left" class="sidebar">
+            <div data-slot="sidebar-container" data-side="left" class="sidebar-container">
+                <div data-slot="sidebar-inner" data-sidebar="sidebar" class="sidebar-inner">
+                    
+                    <!-- Header -->
+                    <div data-slot="sidebar-header" data-sidebar="header" class="sidebar-header">
+                        <!-- Expanded Header -->
+                        <div class="sidebar-header-content">
+                            <a href="#/chat" class="logo-link" onclick="Store.set('messages', []); Router.navigate('chat'); return false;" aria-label="XLabs-ChatAI home">
+                                <span class="logo-text">XLabs - ChatAI</span>
+                            </a>
+                            <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Close sidebar">
+                                <svg class="icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                    <path d="M9 3v18"/>
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <!-- Collapsed Header -->
+                        <div class="sidebar-header-collapsed">
+                            <button id="sidebar-expand" class="sidebar-toggle" type="button" aria-label="Open sidebar">
+                                <svg class="icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                    <path d="M9 3v18"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sidebar Content -->
+                    <div data-slot="sidebar-content" data-sidebar="content" class="sidebar-content">
+                        
+                        <!-- Quick Actions Group -->
+                        <div data-slot="sidebar-group" class="sidebar-group">
+                            <div data-slot="sidebar-group-content" data-sidebar="group-content" class="sidebar-group-content">
+                                <ul data-slot="sidebar-menu" data-sidebar="menu" class="sidebar-menu">
+                                    <li data-slot="sidebar-menu-item" class="sidebar-menu-item">
+                                        <button class="sidebar-menu-button" onclick="UI.newChat()" type="button" data-tour="new-chat" data-tooltip="Start a new conversation">
+                                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                                <path d="M12 20h9"/>
+                                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5"/>
+                                            </svg>
+                                            <span class="nav-text">New Chat</span>
+                                        </button>
+                                    </li>
+                                    <li data-slot="sidebar-menu-item" class="sidebar-menu-item">
+                                        <button class="sidebar-menu-button" onclick="UI.showToast('Search feature coming soon', 'info')" type="button" data-tooltip="Search through conversations">
+                                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                                <circle cx="11" cy="11" r="8"/>
+                                                <path d="m21 21-4.35-4.35"/>
+                                            </svg>
+                                            <span class="nav-text">Search</span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Chat History Collapsible -->
+                        <div data-slot="sidebar-group" class="sidebar-group recents-group">
+                            <button class="sidebar-group-label" onclick="UI.toggleCollapsible('chat-history')">
+                                <span>Recents</span>
+                                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </button>
+                            <div id="chat-history" data-slot="sidebar-group-content" data-sidebar="group-content" class="sidebar-group-content collapsible">
+                                <ul data-slot="sidebar-menu" data-sidebar="menu" id="recent-threads" class="sidebar-menu">
+                                    <li class="sidebar-menu-item recent-empty">
+                                        <span class="nav-text text-muted">No chat history</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Conversation Context Info -->
+                    <div id="context-info" class="context-info"></div>
+
+                    <!-- Footer -->
+                    <div data-slot="sidebar-footer" data-sidebar="footer" class="sidebar-footer">
+                        <div class="sidebar-actions">
+                            <button id="theme-toggle" class="action-button" type="button" aria-label="Toggle theme" data-tooltip="Toggle dark/light mode">
+                                <svg class="sun-icon icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <circle cx="12" cy="12" r="5"/>
+                                    <line x1="12" y1="1" x2="12" y2="3"/>
+                                    <line x1="12" y1="21" x2="12" y2="23"/>
+                                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                                    <line x1="1" y1="12" x2="3" y2="12"/>
+                                    <line x1="21" y1="12" x2="23" y2="12"/>
+                                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                                </svg>
+                                <svg class="moon-icon icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                                </svg>
+                            </button>
+                            <button id="settings-btn" class="action-button" type="button" aria-label="Settings" data-tooltip="Open settings">
+                                <svg class="icon-18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main data-slot="sidebar-inset" class="main-content">
+            <header class="navbar">
+                <div class="navbar-content">
+                    <button id="mobile-menu-toggle" class="mobile-menu-toggle" type="button" aria-label="Menu">
+                        <svg class="icon-20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <line x1="3" y1="12" x2="21" y2="12"/>
+                            <line x1="3" y1="6" x2="21" y2="6"/>
+                            <line x1="3" y1="18" x2="21" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+            <div id="page-content" data-slot="page-content" class="page-content"></div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Generation Status Bar (Unsloth-style) -->
+    <div id="generation-status-bar" class="generation-status-bar hidden">
+      <span class="status-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+        </svg>
+      </span>
+      <span class="status-text">Ready</span>
+    </div>
+
+    <!-- Pull Model Dialog -->
+    <div id="pull-model-dialog" class="pull-model-dialog">
+        <div class="pull-model-container">
+            <h3 class="pull-model-title">Pull New Model</h3>
+            <p class="pull-model-description">Enter the name of the model you want to download (e.g., llama3.2, qwen2.5, mistral)</p>
+            <input type="text" id="pull-model-input" class="pull-model-input" placeholder="Model name (e.g., llama3.2)" />
+            <div id="pull-progress" class="progress-container hidden">
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 0%"></div>
+                </div>
+                <p class="progress-text">Downloading...</p>
+            </div>
+            <div class="pull-model-actions">
+                <button class="btn-secondary" onclick="ProviderManager.closePullDialog()">Cancel</button>
+                <button id="confirm-pull-btn" class="btn-primary" onclick="ProviderManager.pullModel()">
+                    <span class="btn-text">Download</span>
+                    <span class="btn-spinner hidden"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal" role="dialog" aria-labelledby="settings-title" aria-hidden="true">
+        <div class="modal-overlay" onclick="UI.closeSettings()"></div>
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="settings-title" class="modal-title">Settings</h2>
+                <button class="modal-close" onclick="UI.closeSettings()" aria-label="Close settings">
+                    <svg class="icon-20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-content">
+                <!-- General Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">General</h3>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Theme</label>
+                            <span class="setting-description">Choose your preferred appearance</span>
+                        </div>
+                        <div class="setting-control">
+                            <select id="theme-select" class="setting-select" onchange="UI.updateSetting('theme', this.value)">
+                                <option value="dark">Dark</option>
+                                <option value="light">Light</option>
+                                <option value="system">System</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Language</label>
+                            <span class="setting-description">Interface language</span>
+                        </div>
+                        <div class="setting-control">
+                            <select id="language-select" class="setting-select" onchange="UI.updateSetting('language', this.value)">
+                                <option value="en">English</option>
+                                <option value="ur">Urdu</option>
+                                <option value="ar">Arabic</option>
+                                <option value="ch">Chinese</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Model Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Model</h3>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Temperature</label>
+                            <span class="setting-description">Controls randomness (0.0 - 2.0)</span>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" id="temperature" class="setting-slider" min="0" max="2" step="0.1" value="0.7" onchange="UI.updateSetting('temperature', this.value)">
+                            <span id="temperature-value" class="setting-value">0.7</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Max Tokens</label>
+                            <span class="setting-description">Maximum response length</span>
+                        </div>
+                        <div class="setting-control">
+                            <input type="number" id="max-tokens" class="setting-input" min="100" max="8192" value="2048" onchange="UI.updateSetting('maxTokens', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Context Window</label>
+                            <span class="setting-description">Maximum conversation context</span>
+                        </div>
+                        <div class="setting-control">
+                            <select id="context-window" class="setting-select" onchange="UI.updateSetting('contextWindow', this.value)">
+                                <option value="4096">4K tokens</option>
+                                <option value="8192">8K tokens</option>
+                                <option value="16384">16K tokens</option>
+                                <option value="32768">32K tokens</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Providers -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Providers</h3>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">LLM Provider</label>
+                            <span class="setting-description">Select your AI model provider</span>
+                        </div>
+                        <div class="setting-control">
+                            <select id="provider-select" class="setting-select" onchange="ProviderManager.switchProvider(this.value)">
+                                <option value="ollama">Ollama (Local)</option>
+                                <option value="openai">OpenAI</option>
+                                <option value="anthropic">Anthropic (Claude)</option>
+                                <option value="huggingface">Hugging Face</option>
+                                <option value="gemini">Google Gemini</option>
+                                <option value="grok">Grok (xAI)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Provider Status Card -->
+                    <div id="provider-status-card" class="provider-status-card">
+                        <div class="provider-status-header">
+                            <span class="provider-name">Ollama</span>
+                            <span id="provider-status-indicator" class="status-indicator status-unknown">Checking...</span>
+                        </div>
+                        <div class="provider-status-body">
+                            <div id="ollama-install-section" class="provider-action-section hidden">
+                                <p class="provider-action-text">Ollama is not installed on your system.</p>
+                                <button id="install-ollama-btn" class="btn-primary" onclick="ProviderManager.installOllama()">
+                                    <span class="btn-text">Install Ollama</span>
+                                    <span class="btn-spinner hidden"></span>
+                                </button>
+                            </div>
+                            <div id="ollama-start-section" class="provider-action-section hidden">
+                                <p class="provider-action-text">Ollama is installed but not running.</p>
+                                <button id="start-ollama-btn" class="btn-primary" onclick="ProviderManager.startOllamaService()">
+                                    <span class="btn-text">Start Ollama</span>
+                                    <span class="btn-spinner hidden"></span>
+                                </button>
+                            </div>
+                            <div id="ollama-models-section" class="provider-models-section hidden">
+                                <div class="models-header">
+                                    <span class="models-title">Available Models</span>
+                                    <div class="models-header-actions">
+                                        <button class="btn-test" onclick="ProviderManager.testOllamaConnection()" title="Test connection">
+                                            <svg class="icon-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <circle cx="12" cy="12" r="10"/>
+                                                <line x1="12" y1="8" x2="12" y2="12"/>
+                                                <line x1="12" y1="16" x2="12.01" y2="16"/>
+                                            </svg>
+                                        </button>
+                                        <button class="btn-refresh" onclick="ProviderManager.refreshModels()" title="Refresh models">
+                                            <svg class="icon-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <polyline points="23 4 23 10 17 10"/>
+                                                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="models-list" class="models-list">
+                                    <div class="models-loading">Loading models...</div>
+                                </div>
+                                <div class="models-actions">
+                                    <button class="btn-secondary" onclick="ProviderManager.showPullModelDialog()">
+                                        <svg class="icon-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <line x1="12" y1="5" x2="12" y2="19"/>
+                                            <line x1="5" y1="12" x2="19" y2="12"/>
+                                        </svg>
+                                        Pull New Model
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- API Key Input (for external providers) -->
+                    <div id="api-key-section" class="setting-item hidden">
+                        <div class="setting-info">
+                            <label class="setting-label">API Key</label>
+                            <span class="setting-description">Your API key for authentication</span>
+                        </div>
+                        <div class="setting-control setting-control-full">
+                            <input type="password" id="provider-api-key" class="setting-input" placeholder="Enter your API key" onchange="ProviderManager.saveApiKey(this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Chat</h3>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Your Name</label>
+                            <span class="setting-description">The AI will address you by this name</span>
+                        </div>
+                        <div class="setting-control">
+                            <input type="text" id="user-name" class="setting-input" placeholder="Enter your name" onchange="UI.updateSetting('userName', this.value)" />
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">System Prompt</label>
+                            <span class="setting-description">Default behavior instructions</span>
+                        </div>
+                        <div class="setting-control setting-control-full">
+                            <textarea id="system-prompt" class="setting-textarea" rows="3" placeholder="You are a helpful AI assistant with A2UI capabilities for creating interactive forms and interfaces..." onchange="UI.updateSetting('systemPrompt', this.value)"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Save Chat History</label>
+                            <span class="setting-description">Persist conversations locally</span>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="save-history" checked onchange="UI.updateSetting('saveHistory', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Code Execution</label>
+                            <span class="setting-description">Allow Python code execution when needed</span>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="code-execution" onchange="UI.updateSetting('codeExecution', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Self-Healing</label>
+                            <span class="setting-description">Enable automatic error correction and revision</span>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="self-healing" onchange="UI.updateSetting('selfHealing', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Stream Responses</label>
+                            <span class="setting-description">Show responses as they are generated</span>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="stream-responses" checked onchange="UI.updateSetting('streamResponses', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Privacy & Security -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Privacy & Security</h3>
+                    
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Offline Mode</label>
+                            <span class="setting-description">Disable all external connections</span>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="offline-mode" onchange="UI.updateSetting('offlineMode', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label">Share Usage Data</label>
+                            <span class="setting-description">Help improve Unsloth</span>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="share-data" onchange="UI.updateSetting('shareData', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Danger Zone -->
+                <div class="settings-section settings-section-danger">
+                    <h3 class="settings-section-title">Danger Zone</h3>
+                    
+                    <div class="setting-item setting-item-danger">
+                        <div class="setting-info">
+                            <label class="setting-label">Clear All Data</label>
+                            <span class="setting-description">Delete all chats and settings</span>
+                        </div>
+                        <div class="setting-control">
+                            <button class="btn-danger" onclick="UI.clearAllData()">Clear Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="UI.closeSettings()">Cancel</button>
+                <button class="btn-primary" onclick="UI.saveSettings()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Canvas Modal -->
+    <div id="canvas-modal" class="canvas-modal" role="dialog" aria-labelledby="canvas-title" aria-hidden="true">
+        <div class="canvas-overlay" onclick="CanvasManager.close()"></div>
+        <div class="canvas-container">
+            <div class="canvas-header">
+                <div class="canvas-header-left">
+                    <span class="canvas-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="9" y1="3" x2="9" y2="21"/>
+                        </svg>
+                    </span>
+                    <span id="canvas-title" class="canvas-title">Canvas</span>
+                    <span id="canvas-filename" class="canvas-filename">snippet.js</span>
+                </div>
+                <div class="canvas-header-actions">
+                    <button id="canvas-copy-btn" class="canvas-header-btn" title="Copy code">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                        <span>Copy</span>
+                    </button>
+                    <button id="canvas-download-btn" class="canvas-header-btn" title="Download file">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                    </button>
+                    <button class="canvas-close-btn" onclick="CanvasManager.close()" aria-label="Close canvas">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="canvas-body">
+                <div class="canvas-split-pane">
+                    <div class="canvas-code-panel">
+                        <div class="canvas-panel-header">
+                            <span class="canvas-panel-label">Code</span>
+                            <span id="canvas-lang-badge" class="canvas-lang-badge">JavaScript</span>
+                        </div>
+                        <div class="canvas-code-wrapper">
+                            <div id="canvas-line-numbers" class="canvas-line-numbers"></div>
+                            <pre id="canvas-code-content" class="canvas-code-content"><code></code></pre>
+                        </div>
+                    </div>
+                    <div class="canvas-resizer"></div>
+                    <div class="canvas-preview-panel">
+                        <div class="canvas-panel-header">
+                            <span class="canvas-panel-label">Preview</span>
+                            <div class="canvas-preview-actions">
+                                <button id="canvas-refresh-btn" class="canvas-preview-btn" title="Refresh preview">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="23 4 23 10 17 10"/>
+                                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                                    </svg>
+                                </button>
+                                <button id="canvas-fullscreen-btn" class="canvas-preview-btn" title="Toggle fullscreen">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="canvas-preview-content" class="canvas-preview-content">
+                            <!-- Preview content will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="markdown-renderer.js"></script>
+    <script src="a2ui-renderer.js"></script>
+    <script src="mcp/bridge.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
